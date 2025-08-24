@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Discord Key System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h2">
+                <i data-feather="activity"></i>
+                Key System Dashboard
+            </h1>
+            <div class="btn-group">
+                <button class="btn btn-outline-primary" onclick="refreshStats()">
+                    <i data-feather="refresh-cw"></i>
+                    Refresh
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <i data-feather="key" class="feather-xl text-primary mb-2"></i>
+                <h3 class="card-title">{{ total_keys }}</h3>
+                <p class="card-text text-muted">Total Keys</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <i data-feather="check-circle" class="feather-xl text-success mb-2"></i>
+                <h3 class="card-title">{{ active_keys }}</h3>
+                <p class="card-text text-muted">Active Keys</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <i data-feather="activity" class="feather-xl text-info mb-2"></i>
+                <h3 class="card-title">{{ total_uses }}</h3>
+                <p class="card-text text-muted">Total Uses</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Keys Section -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i data-feather="clock"></i>
+                    Recent Keys
+                </h5>
+                <small class="text-muted">Last 10 generated keys</small>
+            </div>
+            <div class="card-body">
+                {% if recent_keys %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Key</th>
+                                    <th>Discord User</th>
+                                    <th>Created</th>
+                                    <th>Uses</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for key in recent_keys %}
+                                <tr>
+                                    <td>
+                                        <code class="user-select-all">{{ key.key_value }}</code>
+                                    </td>
+                                    <td>{{ key.discord_username }}</td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {{ key.created_at.strftime('%Y-%m-%d %H:%M') if key.created_at else 'Unknown' }}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ key.uses_count }}</span>
+                                    </td>
+                                    <td>
+                                        {% if key.is_active %}
+                                            <span class="badge bg-success">
+                                                <i data-feather="check-circle" width="12" height="12"></i>
+                                                Active
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-danger">
+                                                <i data-feather="x-circle" width="12" height="12"></i>
+                                                Inactive
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if key.is_active %}
+                                            <form method="POST" action="{{ url_for('revoke_key_web', key_value=key.key_value) }}" class="d-inline">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" 
+                                                        onclick="return confirm('Are you sure you want to revoke this key?')">
+                                                    <i data-feather="trash-2" width="14" height="14"></i>
+                                                    Revoke
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i data-feather="inbox" class="feather-xl text-muted mb-3"></i>
+                        <p class="text-muted">No keys generated yet.</p>
+                        <p class="small text-muted">Keys will appear here once users generate them via Discord commands.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Integration Instructions -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="code"></i>
+                    Roblox Integration
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Use this code in your Roblox script to validate keys:</p>
+                <pre class="bg-dark p-3 rounded"><code class="text-light">local HttpService = game:GetService("HttpService")
+local key = "USER_KEY_HERE"
+local url = "{{ request.url_root }}api/validate/" .. key
+
+local success, response = pcall(function()
+    return HttpService:GetAsync(url)
+end)
+
+if success then
+    local data = HttpService:JSONDecode(response)
+    if data.valid then
+        print("Key is valid!")
+        -- Your script logic here
+    else
+        print("Invalid key: " .. data.message)
+    end
+else
+    print("Error validating key")
+end</code></pre>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="terminal"></i>
+                    Discord Bot Setup
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Available Discord commands:</p>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <code>!genkey</code>
+                        <p class="small text-muted mb-0">Generates a new key for the user</p>
+                    </li>
+                    <li class="mb-2">
+                        <code>!mykey</code>
+                        <p class="small text-muted mb-0">Shows user's current active key</p>
+                    </li>
+                    <li class="mb-2">
+                        <code>!revokekey</code>
+                        <p class="small text-muted mb-0">Revokes user's current key</p>
+                    </li>
+                    <li class="mb-2">
+                        <code>!keystats</code>
+                        <p class="small text-muted mb-0">Shows system statistics (admin only)</p>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.feather-xl {
+    width: 48px;
+    height: 48px;
+}
+</style>
+{% endblock %}
